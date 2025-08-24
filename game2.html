@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>NIELIT Block Game</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; text-align: center; font-family: Arial, sans-serif; }
+    canvas { background: #222; display: block; margin: 20px auto; border: 2px solid #fff; }
+    #score { position: absolute; top: 10px; left: 10px; font-size: 20px; }
+    .menu {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      background: rgba(0,0,0,0.8);
+      padding: 20px;
+      border-radius: 10px;
+      display: none;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      background: lime;
+      color: black;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h2>NIELIT Block Game</h2>
+  <div id="score">Score: 0</div>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+  <!-- Start Menu -->
+  <div id="startMenu" class="menu">
+    <h2>Welcome to NIELIT Block Game</h2>
+    <button onclick="startGame()">Start Game</button>
+  </div>
+
+  <!-- Game Over Menu -->
+  <div id="gameOverMenu" class="menu">
+    <h2>Game Over</h2>
+    <p id="finalScore"></p>
+    <p id="highScore"></p>
+    <button onclick="startGame()">Play Again</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreDisplay = document.getElementById("score");
+
+    const startMenu = document.getElementById("startMenu");
+    const gameOverMenu = document.getElementById("gameOverMenu");
+    const finalScore = document.getElementById("finalScore");
+    const highScoreDisplay = document.getElementById("highScore");
+
+    let player, enemies, boosts, score, gameOver, keys;
+    let enemyInterval, boostInterval, scoreInterval, difficultyInterval;
+    let enemyBaseSpeed = 2, enemySpawnRate = 1000;
+
+    function resetPlayer() {
+      return { x: 180, y: 550, w: 40, h: 40, speed: 5 };
+    }
+
+  
+    function startGame() {
+      startMenu.style.display = "none";
+      gameOverMenu.style.display = "none";
+      player = resetPlayer();
+      enemies = [];
+      boosts = [];
+      score = 0;
+      gameOver = false;
+      keys = {};
+      enemyBaseSpeed = 2;
+      enemySpawnRate = 1000;
+
+      document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+      document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+      clearInterval(enemyInterval);
+      clearInterval(boostInterval);
+      clearInterval(scoreInterval);
+      clearInterval(difficultyInterval);
+
+      enemyInterval = setInterval(spawnEnemy, enemySpawnRate);
+      boostInterval = setInterval(spawnBoost, 5000);
+      scoreInterval = setInterval(() => { score += 10; }, 1000); // +10 per second
+      difficultyInterval = setInterval(increaseDifficulty, 30000); // harder every 30s
+
+      loop();
+    }
+
+    
+    function spawnEnemy() {
+      const size = 30;
+      const x = Math.random() * (canvas.width - size);
+      enemies.push({ x, y: -size, w: size, h: size, speed: enemyBaseSpeed + Math.random() * 2 });
+    }
+
+ 
+    function spawnBoost() {
+      if (Math.random() < 0.4) {
+        const values = [20, 50, 100];
+        const value = values[Math.floor(Math.random() * values.length)];
+        const size = 35;
+        const x = Math.random() * (canvas.width - size);
+        boosts.push({ x, y: -size, w: size, h: size, speed: 2, value });
+      }
+    }
+
+
+    function increaseDifficulty() {
+      enemyBaseSpeed += 1;
+      if (enemySpawnRate > 400) {
+        enemySpawnRate -= 100;
+        clearInterval(enemyInterval);
+        enemyInterval = setInterval(spawnEnemy, enemySpawnRate);
+      }
+    }
+
+
+    function update() {
+      if (gameOver) return;
+
+      // Left movement: ArrowLeft OR 'a'
+      if ((keys["arrowleft"] || keys["a"]) && player.x > 0) player.x -= player.speed;
+      // Right movement: ArrowRight OR 'd'
+      if ((keys["arrowright"] || keys["d"]) && player.x + player.w < canvas.width) player.x += player.speed;
+
+      enemies.forEach(e => e.y += e.speed);
+      boosts.forEach(b => b.y += b.speed);
+
+   
+      enemies.forEach(e => {
+        if (player.x < e.x + e.w &&
+            player.x + player.w > e.x &&
+            player.y < e.y + e.h &&
+            player.y + player.h > e.y) {
+          endGame();
+        }
+      });
+
+  
+      boosts = boosts.filter(b => {
+        if (player.x < b.x + b.w &&
+            player.x + player.w > b.x &&
+            player.y < b.y + b.h &&
+            player.y + player.h > b.y) {
+          score += b.value;
+          return false;
+        }
+        return b.y < canvas.height;
+      });
+
+      enemies = enemies.filter(e => e.y < canvas.height);
+
+      scoreDisplay.textContent = "Score: " + score;
+    }
+
+  
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "lime";
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+
+      ctx.fillStyle = "red";
+      enemies.forEach(e => ctx.fillRect(e.x, e.y, e.w, e.h));
+
+      boosts.forEach(b => {
+        ctx.fillStyle = "blue";
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = "white";
+        ctx.font = "14px Arial";
+        ctx.fillText("+" + b.value, b.x + 5, b.y + 20);
+      });
+    }
+
+    function loop() {
+      update();
+      draw();
+      if (!gameOver) requestAnimationFrame(loop);
+    }
+
+    function endGame() {
+      gameOver = true;
+      clearInterval(enemyInterval);
+      clearInterval(boostInterval);
+      clearInterval(scoreInterval);
+      clearInterval(difficultyInterval);
+
+      let highScore = localStorage.getItem("nielitHighScore") || 0;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("nielitHighScore", highScore);
+      }
+
+      finalScore.textContent = "Your Score: " + score;
+      highScoreDisplay.textContent = "Highest Score: " + highScore;
+      gameOverMenu.style.display = "block";
+    }
+
+    startMenu.style.display = "block";
+  </script>
+</body>
+</html>
